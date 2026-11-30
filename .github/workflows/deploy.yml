@@ -1,0 +1,37 @@
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - name: 결과 화면 가져오기
+        env:
+          STORE_KEY: ${{ secrets.STORE_KEY }}
+          PAGES_PATH: ${{ secrets.PAGES_PATH }}
+        run: |
+          mkdir -p ~/.ssh && printf '%s\n' "$STORE_KEY" > ~/.ssh/store && chmod 600 ~/.ssh/store
+          GIT_SSH_COMMAND="ssh -i ~/.ssh/store -o StrictHostKeyChecking=accept-new" git clone -q --depth 1 --branch data-store git@github.com:sjk880228/supply-dashboard.git store
+          rm -f ~/.ssh/store
+          mkdir -p store/site
+          mkdir -p "site/$PAGES_PATH"
+          cp -r store/site/. "site/$PAGES_PATH/"
+          printf 'User-agent: *\nDisallow: /\n' > site/robots.txt
+          printf '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>-</title>' > site/index.html
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
